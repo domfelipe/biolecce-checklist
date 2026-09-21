@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biolecce — Checklist de Acessos por Departamento</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#2b3546;
+    --text:#e6edf3; --muted:#8b98a9; --accent:#2ea86e; --accent2:#3fb97f;
+    --warn:#d9a441; --danger:#d4654f;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+  }
+  /* ===== Top bar / progresso ===== */
+  #topbar{
+    position:fixed; top:0; left:0; right:0; z-index:50;
+    background:rgba(13,17,23,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border); padding:10px 20px 0;
+  }
+  #topbar .row{display:flex; align-items:center; gap:16px; max-width:1400px; margin:0 auto}
+  #topbar .brand{font-weight:700; letter-spacing:.5px; color:var(--accent2); white-space:nowrap}
+  #topbar .brand small{display:block; font-weight:400; color:var(--muted); font-size:11px; letter-spacing:.3px}
+  #progressWrap{flex:1; min-width:120px}
+  #progressLabel{display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px}
+  #progressLabel b{color:var(--text)}
+  #progressTrack{height:8px; background:var(--panel2); border-radius:99px; overflow:hidden}
+  #progressBar{height:100%; width:0%; border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .5s cubic-bezier(.4,0,.2,1)}
+  #topbar .actions{display:flex; gap:8px; padding-bottom:2px}
+  .btn{
+    background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:7px 13px; font-size:13px; cursor:pointer; white-space:nowrap;
+    transition:border-color .15s, background .15s;
+  }
+  .btn:hover{border-color:var(--accent); background:#223047}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#04140b; font-weight:600}
+  .btn.primary:hover{background:var(--accent2)}
+  .btn.danger:hover{border-color:var(--danger); color:var(--danger)}
+  #topProgressLine{height:3px; margin-top:8px; background:transparent}
+  /* ===== Layout / sidebar ===== */
+  #layout{display:flex; max-width:1400px; margin:0 auto; padding-top:76px}
+  #sidebar{
+    width:264px; flex-shrink:0; position:sticky; top:76px; align-self:flex-start;
+    height:calc(100vh - 76px); overflow-y:auto; padding:18px 12px 40px;
+  }
+  #sidebar::-webkit-scrollbar{width:6px}
+  #sidebar::-webkit-scrollbar-thumb{background:var(--border); border-radius:3px}
+  .navgroup{font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:16px 8px 6px}
+  .navitem{
+    display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px;
+    cursor:pointer; color:var(--muted); font-size:13.5px; border:1px solid transparent;
+    transition:background .12s, color .12s; user-select:none;
+  }
+  .navitem:hover{background:var(--panel); color:var(--text)}
+  .navitem.active{background:var(--panel2); color:var(--text); border-color:var(--border)}
+  .navitem .dot{width:8px; height:8px; border-radius:50%; flex-shrink:0; background:var(--border); transition:background .2s}
+  .navitem.done .dot{background:var(--accent)}
+  .navitem.partial .dot{background:var(--warn)}
+  .navitem .lbl{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .navitem .pct{font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+  .navitem.done .pct{color:var(--accent2)}
+  /* ===== Conteúdo ===== */
+  #content{flex:1; min-width:0; padding:24px 28px 120px}
+  .step{display:none}
+  .step.active{display:block; animation:fadeIn .2s}
+  .step-head{margin-bottom:18px}
+  .step-head .crumb{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
+  .step-head h1{font-size:24px; margin:4px 0 6px}
+  .step-head p{color:var(--muted); max-width:760px}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; margin-bottom:16px}
+  .note{
+    display:flex; gap:10px; background:rgba(217,164,65,.08); border:1px solid rgba(217,164,65,.35);
+    border-radius:var(--radius); padding:12px 16px; margin-bottom:16px; font-size:13.5px; color:#e8d5ac;
+  }
+  .note::before{content:"⚠"; flex-shrink:0}
+  .note.info{background:rgba(79,143,212,.08); border-color:rgba(79,143,212,.35); color:#bcd6f2}
+  .note.info::before{content:"ℹ"}
+  .note.ok{background:rgba(46,168,110,.08); border-color:rgba(46,168,110,.35); color:#b8e2cd}
+  .note.ok::before{content:"✓"}
+  /* ===== Formulários ===== */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .field label{display:block; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:5px}
+  input[type=text],input[type=date],textarea,select{
+    width:100%; background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    color:var(--text); padding:9px 12px; font-size:14px; font-family:inherit; transition:border-color .15s;
+  }
+  input:focus,textarea:focus,select:focus{outline:none; border-color:var(--accent)}
+  textarea{resize:vertical; min-height:64px}
+  /* ===== Tabelas / matrizes ===== */
+  .tablewrap{overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius); margin-bottom:16px}
+  table{border-collapse:collapse; width:100%; font-size:13.5px}
+  th,td{padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle}
+  thead th{background:var(--panel2); font-size:12px}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  tbody tr:last-child td{border-bottom:none}
+  td.fid{font-weight:700; color:var(--accent2); white-space:nowrap; font-size:12px}
+  td.fname .sub{display:block; font-size:11.5px; color:var(--muted)}
+  .permhead{min-width:88px; text-align:center; cursor:pointer}
+  .permhead .code{font-weight:700; font-size:12px}
+  .permhead .lbl{font-size:11px; color:var(--muted); line-height:1.25; display:block; margin-top:2px}
+  .permhead:hover .code{color:var(--accent2)}
+  .chkcell{text-align:center}
+  input[type=checkbox].chk{
+    appearance:none; width:20px; height:20px; border:2px solid var(--border); border-radius:6px;
+    cursor:pointer; position:relative; transition:all .15s; background:var(--panel2); vertical-align:middle;
+  }
+  input[type=checkbox].chk:hover{border-color:var(--accent)}
+  input[type=checkbox].chk:checked{background:var(--accent); border-color:var(--accent)}
+  input[type=checkbox].chk:checked::after{
+    content:""; position:absolute; left:5px; top:1.5px; width:5px; height:10px;
+    border:solid #04140b; border-width:0 2.5px 2.5px 0; transform:rotate(45deg);
+  }
+  .tag{display:inline-block; font-size:10px; font-weight:700; padding:1px 6px; border-radius:5px; vertical-align:middle; margin-left:4px}
+  .tag.C{background:rgba(79,143,212,.15); color:#7fb3e8; border:1px solid rgba(79,143,212,.4)}
+  .tag.R{background:rgba(46,168,110,.15); color:#5fce97; border:1px solid rgba(46,168,110,.4)}
+  .tag.V{background:rgba(217,164,65,.15); color:#e3bc62; border:1px solid rgba(217,164,65,.4)}
+  /* ===== Painel explicativo da permissão ===== */
+  #permDetail{display:none; border:1px solid var(--accent); background:var(--panel2); border-radius:var(--radius); padding:14px 18px; margin-bottom:16px; font-size:14px}
+  #permDetail.show{display:block; animation:fadeIn .2s}
+  #permDetail .pd-head{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+  #permDetail .pd-code{font-weight:700; color:var(--accent2)}
+  #permDetail .pd-close{margin-left:auto; background:none; border:none; color:var(--muted); cursor:pointer; font-size:18px}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(-4px)} to{opacity:1; transform:none}}
+  /* ===== Revisado / decisões ===== */
+  .reviewbar{display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:12px 18px; margin-top:4px}
+  .reviewbar .txt{flex:1; font-size:13.5px; color:var(--muted)}
+  .switch{position:relative; width:44px; height:24px; flex-shrink:0; cursor:pointer}
+  .switch input{display:none}
+  .switch .sl{position:absolute; inset:0; background:var(--panel2); border:1px solid var(--border); border-radius:99px; transition:.2s}
+  .switch .sl::before{content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:var(--muted); top:3px; left:4px; transition:.2s}
+  .switch input:checked + .sl{background:var(--accent); border-color:var(--accent)}
+  .switch input:checked + .sl::before{transform:translateX(19px); background:#04140b}
+  .radio-pill{display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden}
+  .radio-pill button{background:var(--panel2); border:none; color:var(--muted); padding:7px 16px; cursor:pointer; font-size:13px}
+  .radio-pill button.sel-aprovar{background:var(--accent); color:#04140b; font-weight:600}
+  .radio-pill button.sel-revisar{background:var(--warn); color:#201503; font-weight:600}
+  /* ===== Resumo / nav / toast / modal ===== */
+  .chip{display:inline-block; background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:2px 8px; font-size:11.5px; margin:2px}
+  .chip.mod{border-color:rgba(46,168,110,.5); color:var(--accent2)}
+  .empty{color:var(--muted); font-style:italic; font-size:13px}
+  #stepnav{display:flex; justify-content:space-between; margin-top:26px; gap:12px}
+  #stepnav .btn{padding:10px 22px; font-size:14px}
+  #toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px);
+    background:var(--panel2); border:1px solid var(--accent); color:var(--text);
+    padding:10px 20px; border-radius:10px; font-size:13.5px; z-index:99; opacity:0;
+    transition:transform .3s, opacity .3s; pointer-events:none;
+  }
+  #toast.show{transform:translateX(-50%) translateY(0); opacity:1}
+  #modalOverlay{display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:90; align-items:center; justify-content:center; padding:20px}
+  #modalOverlay.show{display:flex}
+  #modalBox{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:24px; max-width:560px; width:100%}
+  #modalBox h3{margin-bottom:10px}
+  #modalBox textarea{min-height:160px; font-family:ui-monospace,monospace; font-size:12px}
+  #modalBox .row{display:flex; gap:10px; margin-top:14px; justify-content:flex-end}
+  #hamb{display:none}
+  @media (max-width:960px){
+    #sidebar{position:fixed; left:0; top:76px; bottom:0; z-index:40; background:var(--bg); border-right:1px solid var(--border); transform:translateX(-100%); transition:transform .25s}
+    #sidebar.open{transform:none}
+    #hamb{display:inline-block}
+    #content{padding:20px 16px 120px}
+    .grid2{grid-template-columns:1fr}
+    #topbar .brand small{display:none}
+  }
+  @media print{
+    body{background:#fff; color:#000}
+    #sidebar,#topbar .actions,#stepnav,.reviewbar,#hamb{display:none !important}
+    #topbar{position:static; border:none}
+    #layout{padding-top:0; display:block}
+    #content{padding:0}
+    .card,.note,.tablewrap{break-inside:avoid; border-color:#999}
+    *{color:#000 !important; background:#fff !important}
+    .step{display:block !important; page-break-after:always}
+  }
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="row">
+    <button class="btn" id="hamb" onclick="toggleSidebar()">☰</button>
+    <div class="brand">biolecce<small>Checklist de acessos · por departamento</small></div>
+    <div id="progressWrap">
+      <div id="progressLabel"><span>Preenchimento geral</span><b id="progressPct">0%</b></div>
+      <div id="progressTrack"><div id="progressBar"></div></div>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="exportJSON()" title="Baixar .json com o preenchimento">⬇ Exportar</button>
+      <button class="btn" onclick="openImport()" title="Carregar .json exportado anteriormente">⬆ Importar</button>
+      <button class="btn" onclick="window.print()" title="Imprimir ou salvar em PDF">🖨 Imprimir</button>
+      <button class="btn danger" onclick="resetAll()" title="Apagar o preenchimento salvo neste navegador">Limpar</button>
+    </div>
+  </div>
+  <div id="topProgressLine"></div>
+</header>
+
+<div id="layout">
+  <nav id="sidebar" aria-label="Etapas do checklist"></nav>
+  <main id="content"></main>
+</div>
+
+<div id="toast"></div>
+
+<div id="modalOverlay" onclick="if(event.target===this)closeImport()">
+  <div id="modalBox">
+    <h3>Importar preenchimento</h3>
+    <p style="color:var(--muted);font-size:13.5px;margin-bottom:10px">Cole o conteúdo do arquivo <b>.json</b> exportado anteriormente. Isso substitui o preenchimento atual.</p>
+    <textarea id="importText" placeholder='{"departamento":"...", ...}'></textarea>
+    <div class="row">
+      <button class="btn" onclick="closeImport()">Cancelar</button>
+      <button class="btn primary" onclick="doImport()">Importar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DADOS — Biolecce_Checklist_Permissoes v1.0 (16 páginas)
+   Tags: C = controle identificado no portal
+         R = regra funcional confirmada
+         V = acesso/operação a validar tecnicamente
+   ============================================================ */
+const TAG_LEGEND = [
+  {tag:'C', txt:'Controle identificado no portal'},
+  {tag:'R', txt:'Regra funcional confirmada'},
+  {tag:'V', txt:'Acesso/operação a validar tecnicamente'},
+];
+
+const ENTRY_MODULES = [
+  {code:'M01', tag:'V', label:'Compras'},
+  {code:'M02', tag:'C', label:'CRM'},
+  {code:'M03', tag:'C', label:'Projetos / PCP'},
+  {code:'M04', tag:'V', label:'WhatsApp'},
+  {code:'M05', tag:'V', label:'Fornecedores'},
+  {code:'M06', tag:'V', label:'Serviços'},
+  {code:'M07', tag:'V', label:'Meu Kanban'},
+  {code:'M08', tag:'V', label:'Ordens de Serviço'},
+  {code:'M09', tag:'V', label:'Ativos'},
+  {code:'M10', tag:'V', label:'Diretoria'},
+];
+const MODULE_PAGES = [
+  {
+    id:'compras', nav:'Compras', crumb:'Módulo M01 · Compras',
+    title:'Compras — solicitações e documentos',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Status da RQ não equivale a aprovação formal. Autorizações individuais, escopo de consulta e efeitos da aprovação ainda dependem de validação.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 5.',
+    perms:[
+      {code:'COM01', tag:'V', label:'Consultar requisições', desc:'Consultar RQs e a ficha com seus dados.'},
+      {code:'COM02', tag:'V', label:'Criar requisição', desc:'Cadastrar solicitações e itens.'},
+      {code:'COM03', tag:'V', label:'Editar requisição', desc:'Alterar informações de RQs existentes.'},
+      {code:'COM04', tag:'V', label:'Alterar status', desc:'Modificar o status de acompanhamento.'},
+      {code:'COM05', tag:'V', label:'Excluir requisição', desc:'Excluir uma solicitação.'},
+      {code:'COM06', tag:'V', label:'Valores e documentos', desc:'Consultar valores, comentários e anexos.'},
+      {code:'COM07', tag:'V', label:'Baixar PDF', desc:'Obter o documento individual da RQ.'},
+      {code:'COM08', tag:'V', label:'Aprovação formal', desc:'Solicitar acesso à aprovação formal; ação e controle ainda a confirmar.'},
+    ]
+  },
+  {
+    id:'crm-pipelines', nav:'CRM · Pipelines', crumb:'Módulo M02 · CRM (1/2)',
+    title:'CRM — pipelines e visualização',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Nacional e Comex são independentes. Exibir não concede visão de terceiros. Sem Visualizar tudo: cards criados pelo usuário ou atribuídos a ele. Admin/Super Admin não aparecem no seletor.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 11.',
+    perms:[
+      {code:'CRM01', tag:'C', label:'Pipeline Nacional', desc:'Acessar a Pipeline Nacional.'},
+      {code:'CRM02', tag:'C', label:'Exibir no CRM Nacional', desc:'Aparecer na lista para consulta dos próprios cards e tarefas.'},
+      {code:'CRM03', tag:'C', label:'Visualizar tudo Nacional', desc:'Consultar e filtrar cards e tarefas de todos nessa pipeline.'},
+      {code:'CRM04', tag:'C', label:'Pipeline Comex', desc:'Acessar a Pipeline Comex.'},
+      {code:'CRM05', tag:'C', label:'Exibir no CRM Comex', desc:'Aparecer na lista de usuários da Pipeline Comex.'},
+      {code:'CRM06', tag:'C', label:'Visualizar tudo Comex', desc:'Consultar e filtrar cards e tarefas de todos na Comex.'},
+      {code:'CRM07', tag:'C', label:'Dashboard Geral', desc:'Consultar indicadores e gráficos do Dashboard Geral.'},
+      {code:'CRM08', tag:'C', label:'Dashboard de Movimentações', desc:'Consultar indicadores e histórico consolidado de movimentações.'},
+    ]
+  },
+  {
+    id:'crm-operacoes', nav:'CRM · Operações', crumb:'Módulo M02 · CRM (2/2)',
+    title:'CRM — operações e controles a validar',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Visualizar tudo não autoriza automaticamente edição, transferência ou exclusão. As marcações desta página são solicitações para validação técnica.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 12.',
+    perms:[
+      {code:'CRM09', tag:'V', label:'Cadastrar clientes e negociações', desc:'Solicitar cadastro de clientes, contatos e negociações.'},
+      {code:'CRM10', tag:'V', label:'Editar cards e movimentar', desc:'Solicitar edição e movimentação de negociações.'},
+      {code:'CRM11', tag:'V', label:'Transferir cards', desc:'Solicitar transferência de responsabilidade dos cards.'},
+      {code:'CRM12', tag:'V', label:'Gerenciar tarefas', desc:'Solicitar criação, conclusão, reabertura, duplicação e exclusão de tarefas.'},
+      {code:'CRM13', tag:'V', label:'Tempo por etapa', desc:'Solicitar acesso à tela; permissão de origem ainda não confirmada.'},
+      {code:'CRM14', tag:'V', label:'Exportar dados', desc:'Solicitar exportações do CRM; escopo a validar.'},
+    ]
+  },
+  {
+    id:'projetos', nav:'Projetos', crumb:'Módulo M03 · Projetos / PCP',
+    title:'Projetos — acesso às divisões',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Somente PCP foi informado como operacional. As outras opções aparecem na configuração, mas correspondem a divisões planejadas. Não equivalem a Dashboard PCP, Gantt ou Kanban por Reator.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 29.',
+    perms:[
+      {code:'PRJ01', tag:'C', label:'Dashboard de Projetos', desc:'Controle da divisão Dashboard; abrangência ainda a detalhar.'},
+      {code:'PRJ02', tag:'C', label:'Projetos interno', desc:'Controle da divisão interna Projetos, distinto da habilitação geral.'},
+      {code:'PRJ03', tag:'C', label:'Laboratório', desc:'Controle da divisão Laboratório.'},
+      {code:'PRJ04', tag:'C', label:'Orçamentos', desc:'Controle da divisão Orçamentos.'},
+      {code:'PRJ05', tag:'C', label:'Cronograma', desc:'Controle da divisão Cronograma de Projetos.'},
+      {code:'PRJ06', tag:'C', label:'Kanban de Projetos', desc:'Controle da divisão Kanban de Projetos.'},
+      {code:'PRJ07', tag:'C', label:'PCP', desc:'Acessar Planejamento e Controle da Produção.'},
+    ]
+  },
+  {
+    id:'pcp-ordens', nav:'PCP · Ordens', crumb:'Módulo M03 · PCP (1/2)',
+    title:'PCP — ordens e planejamento',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Requer Projetos + PCP. Em produção exige todos os insumos Disponíveis. Limitação confirmada: Concluída e Concluir contornam o checklist; aprovar acesso não corrige essa limitação.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 23.',
+    perms:[
+      {code:'PCP01', tag:'V', label:'Consultar OPs e painéis', desc:'Consultar OPs, Dashboard PCP, Kanban por Reator, Gantt e histórico.'},
+      {code:'PCP02', tag:'V', label:'Criar / importar OPs', desc:'Cadastrar OPs e importar PDFs conforme o modelo.'},
+      {code:'PCP03', tag:'V', label:'Editar OPs', desc:'Alterar dados de OPs mães e filhas.'},
+      {code:'PCP04', tag:'V', label:'Excluir OPs', desc:'Solicitar exclusão individual ou em lote; impactos a validar.'},
+      {code:'PCP05', tag:'V', label:'Sequenciar / dividir', desc:'Executar sequenciamento e dividir OPs.'},
+      {code:'PCP06', tag:'V', label:'Alterar status / encaminhar', desc:'Alterar situação e encaminhar OPs no processo.'},
+      {code:'PCP07', tag:'V', label:'Concluir OPs', desc:'Executar conclusão de OPs.'},
+      {code:'PCP08', tag:'V', label:'Exportar OPs', desc:'Exportar informações das ordens.'},
+    ]
+  },
+  {
+    id:'pcp-insumos', nav:'PCP · Insumos e metas', crumb:'Módulo M03 · PCP (2/2)',
+    title:'PCP — insumos, metas e configuração',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Requer Projetos + PCP. Novo login em Configuração é uma confirmação adicional, não uma nova permissão. Metas do PCP são distintas das metas do Módulo Diretoria.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 29.',
+    perms:[
+      {code:'PCP09', tag:'V', label:'Responder checklist', desc:'Registrar a disponibilidade dos grupos de insumos.'},
+      {code:'PCP10', tag:'V', label:'Alertas de compras', desc:'Consultar e tratar pendências; atribuições a validar.'},
+      {code:'PCP11', tag:'V', label:'Lançar resultados', desc:'Registrar produção e envase por dia.'},
+      {code:'PCP12', tag:'V', label:'Definir metas do PCP', desc:'Configurar metas mensais e diárias de produção e envase.'},
+      {code:'PCP13', tag:'V', label:'Fechar dia', desc:'Executar o fechamento diário; efeitos a confirmar.'},
+      {code:'PCP14', tag:'V', label:'Zerar produzido / envasado', desc:'Solicitar zeramento; alcance e confirmação a validar.'},
+      {code:'PCP15', tag:'V', label:'Configurar unidades', desc:'Alterar reatores, capacidades e parâmetros; exige novo login.'},
+      {code:'PCP16', tag:'V', label:'Exportar alertas / produção', desc:'Exportar listas e relatórios dessas áreas.'},
+    ]
+  },
+  {
+    id:'whatsapp', nav:'WhatsApp', crumb:'Módulo M04 · WhatsApp',
+    title:'WhatsApp — atendimento e histórico',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Histórico é exclusivo do perfil Diretoria. CEO/Admin/Super Admin não recebem essa exceção automaticamente. Setor de atendimento não é perfil de acesso.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 33.',
+    perms:[
+      {code:'WHA01', tag:'V', label:'Consultar triagem', desc:'Consultar conversas na triagem.'},
+      {code:'WHA02', tag:'V', label:'Conversas do setor', desc:'Consultar setores definidos no escopo.'},
+      {code:'WHA03', tag:'V', label:'Pegar contato', desc:'Assumir o atendimento de um contato.'},
+      {code:'WHA04', tag:'V', label:'Responder mensagens', desc:'Enviar mensagens durante o atendimento.'},
+      {code:'WHA05', tag:'V', label:'Redirecionar conversa', desc:'Encaminhar conversa para outro setor.'},
+      {code:'WHA06', tag:'V', label:'Exportar conversa', desc:'Solicitar exportação de conversas autorizadas.'},
+      {code:'WHA07', tag:'R', label:'Histórico Diretoria', desc:'Consultar Histórico e filtrar por setor e pessoa; somente perfil Diretoria.'},
+    ]
+  },
+  {
+    id:'fornecedores', nav:'Fornecedores', crumb:'Módulo M05 · Fornecedores',
+    title:'Fornecedores — cadastro e consulta',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Ativo/Inativo é situação cadastral; não é uma permissão. Não presumir que inativação ou exclusão altere documentos já registrados.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 35.',
+    perms:[
+      {code:'FOR01', tag:'V', label:'Consultar base', desc:'Consultar fornecedores e dados de contato.'},
+      {code:'FOR02', tag:'V', label:'Novo fornecedor', desc:'Iniciar cadastro de fornecedor.'},
+      {code:'FOR03', tag:'V', label:'Editar cadastro', desc:'Alterar informações cadastrais.'},
+      {code:'FOR04', tag:'V', label:'Ativar / inativar', desc:'Solicitar alteração de situação; procedimento a validar.'},
+      {code:'FOR05', tag:'V', label:'Excluir fornecedor', desc:'Solicitar exclusão; tratamento dos vínculos a validar.'},
+    ]
+  },
+  {
+    id:'servicos', nav:'Serviços', crumb:'Módulo M06 · Serviços',
+    title:'Serviços — demandas e prestadores',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Este módulo é distinto de Ordens de Serviço. As caixas representam necessidades de acesso; não confirmam permissões granulares implantadas.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 38.',
+    perms:[
+      {code:'SRV01', tag:'V', label:'Consultar serviços', desc:'Consultar quadro, indicadores e registros autorizados.'},
+      {code:'SRV02', tag:'V', label:'Cadastrar serviço', desc:'Abrir uma nova demanda de serviço.'},
+      {code:'SRV03', tag:'V', label:'Editar dados / prestador', desc:'Alterar dados e prestador relacionado.'},
+      {code:'SRV04', tag:'V', label:'Alterar status / concluir', desc:'Modificar situação e concluir serviços.'},
+      {code:'SRV05', tag:'V', label:'Valores e anexos', desc:'Consultar ou registrar valores e documentos de apoio.'},
+      {code:'SRV06', tag:'V', label:'Manter prestadores', desc:'Solicitar manutenção da base; operações ainda a confirmar.'},
+      {code:'SRV07', tag:'V', label:'Manter catálogo', desc:'Solicitar manutenção dos modelos; operações ainda a confirmar.'},
+    ]
+  },
+  {
+    id:'kanban', nav:'Meu Kanban', crumb:'Módulo M07 · Meu Kanban',
+    title:'Meu Kanban — quadros e compartilhamento',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Quadros são privados por usuário. Informe no escopo quais quadros serão compartilhados. Pode editar é por quadro; não concede consulta irrestrita nem administração automática.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 40.',
+    perms:[
+      {code:'KAN01', tag:'V', label:'Criar quadros', desc:'Criar quadros próprios.'},
+      {code:'KAN02', tag:'V', label:'Criar / editar colunas', desc:'Organizar a estrutura e a ordem das colunas.'},
+      {code:'KAN03', tag:'V', label:'Criar / editar cartões', desc:'Solicitar gerenciamento de cartões; alcance a validar.'},
+      {code:'KAN04', tag:'V', label:'Editar título / excluir quadro', desc:'Gerenciar o quadro próprio; efeitos da exclusão a validar.'},
+      {code:'KAN05', tag:'V', label:'Compartilhar quadro', desc:'Conceder acesso ao quadro selecionado; administração a validar.'},
+      {code:'KAN06', tag:'R', label:'Consultar quadro compartilhado', desc:'Consultar somente o quadro recebido por compartilhamento.'},
+      {code:'KAN07', tag:'C', label:'Pode editar no compartilhado', desc:'Conceder edição no quadro especificado; não concede gestão de todos os quadros.'},
+    ]
+  },
+  {
+    id:'ordens-servico', nav:'Ordens de Serviço', crumb:'Módulo M08 · Ordens de Serviço',
+    title:'Ordens de Serviço — abertura e acompanhamento',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Minhas e Todas são filtros, não permissões. Critério de Minhas e efeito dos ícones de ação ainda precisam ser confirmados.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 44.',
+    perms:[
+      {code:'OS01', tag:'V', label:'Consultar OS / ficha', desc:'Consultar ordens e suas fichas.'},
+      {code:'OS02', tag:'V', label:'Abrir OS', desc:'Cadastrar uma solicitação operacional.'},
+      {code:'OS03', tag:'V', label:'Atribuir responsável', desc:'Definir ou alterar responsável.'},
+      {code:'OS04', tag:'V', label:'Editar dados', desc:'Alterar informações da OS.'},
+      {code:'OS05', tag:'V', label:'Concluir / cancelar', desc:'Solicitar encerramento; ações e validações a confirmar.'},
+      {code:'OS06', tag:'V', label:'Excluir OS', desc:'Solicitar exclusão; controles e vínculos a validar.'},
+      {code:'OS07', tag:'V', label:'Fotos e anexos', desc:'Consultar e registrar imagens autorizadas.'},
+      {code:'OS08', tag:'V', label:'Exportar Excel', desc:'Exportar os registros permitidos.'},
+    ]
+  },
+  {
+    id:'ativos', nav:'Ativos', crumb:'Módulo M09 · Ativos',
+    title:'Ativos — cadastro industrial',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'TAG, código e QR são identificações distintas. Não foi confirmado acesso público pelo QR. Defina empresas, áreas e linhas autorizadas no escopo.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 47.',
+    perms:[
+      {code:'ATV01', tag:'V', label:'Consultar ativos', desc:'Consultar base e informações técnicas.'},
+      {code:'ATV02', tag:'V', label:'Cadastrar ativo', desc:'Criar um ativo com TAG e identificação.'},
+      {code:'ATV03', tag:'V', label:'Editar cadastro / criticidade', desc:'Alterar dados técnicos, localização e criticidade.'},
+      {code:'ATV04', tag:'V', label:'Duplicar ativo', desc:'Criar registro a partir de outro; regras a validar.'},
+      {code:'ATV05', tag:'V', label:'Situação operacional', desc:'Alterar a indicação Ativo em operação.'},
+      {code:'ATV06', tag:'V', label:'Excluir ativo', desc:'Solicitar exclusão; vínculos a validar.'},
+      {code:'ATV07', tag:'V', label:'Exportar Excel', desc:'Exportar a base autorizada.'},
+    ]
+  },
+  {
+    id:'diretoria', nav:'Diretoria', crumb:'Módulo M10 · Diretoria',
+    title:'Diretoria — metas, resultados e relatórios',
+    intro:'Marque apenas os acessos desejados para o escopo autorizado.',
+    note:'Gestão das metas e relatórios de outros gestores são exclusivos do CEO. Demais perfis registram informações/realizado e cada gestor gera seu relatório. Selecionar estas caixas não cria uma exceção.',
+    fonte:'Fonte: documentação funcional Biolecce v2.0, p. 52.',
+    perms:[
+      {code:'DIR01', tag:'R', label:'Dashboards consolidados', desc:'Consultar dashboards consolidados; somente CEO.'},
+      {code:'DIR02', tag:'R', label:'Visualizar todos os gestores', desc:'Consultar todos os gestores; prerrogativa do CEO.'},
+      {code:'DIR03', tag:'R', label:'Definir / atribuir metas', desc:'Estabelecer metas dos gestores; somente CEO.'},
+      {code:'DIR04', tag:'R', label:'Administrar / travar metas', desc:'Adicionar, alterar, travar ou destravar metas; somente CEO.'},
+      {code:'DIR05', tag:'R', label:'Registrar informações', desc:'Registrar informações disponibilizadas ao perfil, sem administrar metas.'},
+      {code:'DIR06', tag:'R', label:'Preencher realizado', desc:'Informar os resultados obtidos; não altera as metas.'},
+      {code:'DIR07', tag:'V', label:'SWOT e resumos', desc:'Solicitar preenchimento dos campos da área; abrangência a validar.'},
+      {code:'DIR08', tag:'R', label:'Próprio relatório', desc:'Cada gestor pode gerar somente seu relatório.'},
+      {code:'DIR09', tag:'R', label:'Relatório de outro gestor', desc:'Gerar o relatório de qualquer gestor; somente CEO.'},
+    ]
+  },
+];
+/* ============================================================
+   ESTADO + PERSISTÊNCIA
+   ============================================================ */
+const FUNC_IDS = ['F01','F02','F03','F04','F05','F06','F07','F08'];
+const LS_KEY = 'biolecce-checklist-v1';
+
+function blankState(){
+  return {
+    departamento:'', empresa:'',
+    funcoes: FUNC_IDS.map(id => ({id, cargo:'', perfil:'', escopo:''})),
+    entrada:{},      // entrada[fid][Mxx] = true
+    perms:{},        // perms[CODE][fid] = true
+    aprov:{},        // aprov[fid] = {restricoes:'', decisao:'aprovar'|'revisar'|''}
+    respDepto:'', validTecnica:'', dataRevisao:'',
+    revisado:{},     // revisado[sectionId] = true
+  };
+}
+let state = blankState();
+try{
+  const raw = localStorage.getItem(LS_KEY);
+  if(raw){
+    const parsed = JSON.parse(raw);
+    state = Object.assign(blankState(), parsed);
+  }
+}catch(e){ console.warn('Falha ao carregar estado salvo:', e); }
+
+let saveTimer = null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+    catch(e){ toast('Não foi possível salvar no navegador.'); }
+  }, 250);
+}
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ============================================================
+   SEÇÕES / NAVEGAÇÃO
+   ============================================================ */
+const SECTIONS = [
+  {id:'funcoes', nav:'Departamento e funções', group:'Início'},
+  {id:'entrada', nav:'Entrada nos 10 módulos', group:'Início'},
+  ...MODULE_PAGES.map(p => ({id:p.id, nav:p.nav, group:'Permissões por módulo'})),
+  {id:'aprovacao', nav:'Escopo e aprovação', group:'Fechamento'},
+  {id:'resumo', nav:'Resumo e exportação', group:'Fechamento'},
+];
+let currentStep = SECTIONS[0].id;
+
+function definedFuncs(){ return state.funcoes.filter(f => f.cargo.trim() !== ''); }
+
+/* ---- progresso por seção (0..1) ---- */
+function sectionScore(id){
+  if(id === 'funcoes'){
+    const d = definedFuncs();
+    const ident = ((state.departamento.trim()?1:0) + (state.empresa.trim()?1:0)) / 2;
+    if(d.length === 0) return ident * 0.3;
+    const complete = d.filter(f => f.perfil.trim() !== '').length;
+    return 0.3 * ident + 0.7 * (complete / d.length);
+  }
+  if(id === 'aprovacao'){
+    const d = definedFuncs();
+    const sig = ((state.respDepto.trim()?1:0) + (state.validTecnica.trim()?1:0) + (state.dataRevisao.trim()?1:0)) / 3;
+    const dec = d.length ? d.filter(f => state.aprov[f.id] && state.aprov[f.id].decisao).length / d.length : 0;
+    const rev = state.revisado['aprovacao'] ? 1 : 0;
+    return 0.5 * dec + 0.3 * sig + 0.2 * rev;
+  }
+  if(id === 'resumo') return overallScore();
+  // entrada + páginas de módulo: revisado pesa 60%, marcações 40%
+  const marked = countMarks(id);
+  const rev = state.revisado[id] ? 1 : 0;
+  const maxMarks = id === 'entrada'
+    ? ENTRY_MODULES.length * Math.max(definedFuncs().length,1)
+    : (MODULE_PAGES.find(p=>p.id===id)?.perms.length || 1) * Math.max(definedFuncs().length,1);
+  return 0.6 * rev + 0.4 * Math.min(marked / maxMarks, 1);
+}
+function countMarks(sectionId){
+  let n = 0;
+  if(sectionId === 'entrada'){
+    for(const fid in state.entrada) n += Object.values(state.entrada[fid]).filter(Boolean).length;
+  }else{
+    const page = MODULE_PAGES.find(p=>p.id===sectionId);
+    if(page) for(const perm of page.perms){
+      const m = state.perms[perm.code];
+      if(m) n += Object.values(m).filter(Boolean).length;
+    }
+  }
+  return n;
+}
+function overallScore(){
+  const wFunc = 0.15 * sectionScore('funcoes');
+  const reviewable = ['entrada', ...MODULE_PAGES.map(p=>p.id)];
+  const wRev = 0.50 * (reviewable.reduce((s,id)=> s + (state.revisado[id]?1:0), 0) / reviewable.length);
+  const wAprov = 0.25 * sectionScore('aprovacao');
+  const wMarks = 0.10 * (reviewable.reduce((s,id)=> s + sectionScore(id), 0) / reviewable.length);
+  return wFunc + wRev + wAprov + wMarks;
+}
+
+function renderSidebar(){
+  const nav = document.getElementById('sidebar');
+  let html = ''; let lastGroup = null;
+  SECTIONS.forEach(s => {
+    if(s.group !== lastGroup){ html += `<div class="navgroup">${s.group}</div>`; lastGroup = s.group; }
+    const sc = sectionScore(s.id);
+    const cls = sc >= 0.999 ? 'done' : (sc > 0.02 ? 'partial' : '');
+    const pct = s.id === 'resumo' ? '' : `<span class="pct">${Math.round(sc*100)}%</span>`;
+    html += `<div class="navitem ${cls} ${s.id===currentStep?'active':''}" onclick="goStep('${s.id}')">
+      <span class="dot"></span><span class="lbl">${s.nav}</span>${pct}</div>`;
+  });
+  nav.innerHTML = html;
+}
+function updateProgress(){
+  const pct = Math.round(overallScore()*100);
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  renderSidebar();
+}
+function goStep(id){
+  currentStep = id;
+  const target = document.getElementById('step-'+id);
+  if(target) target.innerHTML = stepHTML(id);
+  document.querySelectorAll('.step').forEach(el => el.classList.toggle('active', el.id === 'step-'+id));
+  renderSidebar();
+  window.scrollTo({top:0, behavior:'smooth'});
+  document.getElementById('sidebar').classList.remove('open');
+  history.replaceState(null, '', '#'+id);
+}
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+function stepNavButtons(stepId){
+  const i = SECTIONS.findIndex(s => s.id === stepId);
+  const prev = SECTIONS[i-1], next = SECTIONS[i+1];
+  return `<div id="stepnav">
+    ${prev ? `<button class="btn" onclick="goStep('${prev.id}')">← ${prev.nav}</button>` : '<span></span>'}
+    ${next ? `<button class="btn primary" onclick="goStep('${next.id}')">${next.nav} →</button>` : '<span></span>'}
+  </div>`;
+}
+/* ============================================================
+   RENDERERS DAS ETAPAS
+   ============================================================ */
+function esc(s){ return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+function legendHTML(){
+  return `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:14px">
+    ${TAG_LEGEND.map(t=>`<span><span class="tag ${t.tag}">${t.tag}</span> ${t.txt}</span>`).join('')}
+    <span style="margin-left:auto">Clique no código de uma permissão para ver a explicação.</span>
+  </div>`;
+}
+
+function renderFuncoes(){
+  const rows = state.funcoes.map(f => `
+    <tr>
+      <td class="fid">${f.id}</td>
+      <td><input type="text" placeholder="Ex.: Analista de Compras" value="${esc(f.cargo)}"
+           oninput="setFunc('${f.id}','cargo',this.value)"></td>
+      <td><input type="text" placeholder="Ex.: Operacional, Gestor, CEO..." value="${esc(f.perfil)}"
+           oninput="setFunc('${f.id}','perfil',this.value)"></td>
+      <td><input type="text" placeholder="Unidades, setores ou registros" value="${esc(f.escopo)}"
+           oninput="setFunc('${f.id}','escopo',this.value)"></td>
+    </tr>`).join('');
+  return `
+  <div class="step-head">
+    <div class="crumb">Etapa 1 de ${SECTIONS.length} · Início</div>
+    <h1>Departamento e funções</h1>
+    <p>Uma ficha por departamento, com até oito funções. <b>Preencha os cargos uma vez</b> — eles são reutilizados automaticamente em todas as etapas seguintes.</p>
+  </div>
+  <div class="card grid2">
+    <div class="field"><label>Departamento</label>
+      <input type="text" value="${esc(state.departamento)}" placeholder="Ex.: Comercial" oninput="state.departamento=this.value; save(); updateProgress()"></div>
+    <div class="field"><label>Empresa / Unidade</label>
+      <input type="text" value="${esc(state.empresa)}" placeholder="Ex.: Biolecce — Matriz" oninput="state.empresa=this.value; save(); updateProgress()"></div>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:52px">ID</th><th style="width:28%">Cargo / Função</th><th style="width:24%">Perfil no portal</th><th>Escopo: unidades, setores ou registros</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <div class="note info">Caixa marcada = acesso proposto, sujeito à aprovação. Caixa vazia = não conceder nesta ficha. <b>Nenhum acesso vem pré-aprovado.</b></div>
+  ${stepNavButtons('funcoes')}`;
+}
+
+function renderEntrada(){
+  const d = definedFuncs();
+  if(d.length === 0) return emptyFuncsWarning('entrada');
+  const heads = ENTRY_MODULES.map(m =>
+    `<th class="permhead" title="${m.label} [${m.tag}]"><span class="code">${m.code}</span><span class="tag ${m.tag}">${m.tag}</span><span class="lbl">${m.label}</span></th>`).join('');
+  const rows = d.map(f => {
+    const cells = ENTRY_MODULES.map(m => {
+      const on = state.entrada[f.id] && state.entrada[f.id][m.code];
+      return `<td class="chkcell"><input type="checkbox" class="chk" ${on?'checked':''} onchange="toggleEntrada('${f.id}','${m.code}',this.checked)"></td>`;
+    }).join('');
+    return `<tr><td class="fid">${f.id}</td><td class="fname">${esc(f.cargo)}<span class="sub">${esc(f.perfil)}</span></td>${cells}</tr>`;
+  }).join('');
+  return `
+  <div class="step-head">
+    <div class="crumb">Etapa 2 de ${SECTIONS.length} · Início</div>
+    <h1>Entrada nos dez módulos</h1>
+    <p>Marque o acesso inicial de cada função. Esta etapa <b>não substitui</b> o detalhamento das permissões nas etapas seguintes.</p>
+  </div>
+  ${legendHTML()}
+  <div class="tablewrap"><table>
+    <thead><tr><th>ID</th><th>Cargo / Função</th>${heads}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <div class="note"><b>Entrada ≠ acesso irrestrito.</b> Marcar um módulo não libera automaticamente todas as ações, todos os usuários ou todas as empresas. Os acessos específicos serão aplicados somente após revisão.</div>
+  <div class="note info">C / R / V indicam a base documental da caixa, e não seu estado de autorização. As regras exclusivas de CEO e Diretoria continuam válidas mesmo quando o acesso ao módulo estiver marcado.</div>
+  ${reviewbar('entrada', 'Revisei a entrada de módulos de todas as funções (inclusive as que ficaram sem marcação).')}
+  ${stepNavButtons('entrada')}`;
+}
+function emptyFuncsWarning(stepId){
+  return `
+  <div class="step-head"><div class="crumb">Atenção</div><h1>Nenhuma função definida ainda</h1></div>
+  <div class="note">As matrizes de permissão usam os cargos definidos na primeira etapa. Preencha ao menos uma função antes de continuar.</div>
+  <button class="btn primary" onclick="goStep('funcoes')">Ir para Departamento e funções →</button>
+  ${stepNavButtons(stepId)}`;
+}
+
+function renderModulePage(page){
+  const d = definedFuncs();
+  if(d.length === 0) return emptyFuncsWarning(page.id);
+  const heads = page.perms.map(p =>
+    `<th class="permhead" onclick="showPerm('${page.id}','${p.code}')" title="Clique para ver a explicação">
+      <span class="code">${p.code}</span><span class="tag ${p.tag}">${p.tag}</span><span class="lbl">${p.label}</span></th>`).join('');
+  const rows = d.map(f => {
+    const cells = page.perms.map(p => {
+      const on = state.perms[p.code] && state.perms[p.code][f.id];
+      return `<td class="chkcell"><input type="checkbox" class="chk" ${on?'checked':''} onchange="togglePerm('${p.code}','${f.id}',this.checked)"></td>`;
+    }).join('');
+    return `<tr><td class="fid">${f.id}</td><td class="fname">${esc(f.cargo)}<span class="sub">${esc(f.perfil)}</span></td>${cells}</tr>`;
+  }).join('');
+  return `
+  <div class="step-head">
+    <div class="crumb">${page.crumb}</div>
+    <h1>${page.title}</h1>
+    <p>${page.intro}</p>
+  </div>
+  ${legendHTML()}
+  <div id="permDetail"></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>ID</th><th>Cargo / Função</th>${heads}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <div class="note">${page.note}</div>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">${page.fonte}</p>
+  ${reviewbar(page.id, 'Revisei todas as permissões deste módulo para cada função (inclusive as que ficaram sem marcação).')}
+  ${stepNavButtons(page.id)}`;
+}
+
+function showPerm(pageId, code){
+  const page = MODULE_PAGES.find(p=>p.id===pageId);
+  const perm = page.perms.find(p=>p.code===code);
+  const tagTxt = TAG_LEGEND.find(t=>t.tag===perm.tag).txt;
+  const el = document.getElementById('permDetail');
+  el.innerHTML = `
+    <div class="pd-head">
+      <span class="pd-code">${perm.code}</span>
+      <span class="tag ${perm.tag}">${perm.tag}</span>
+      <span style="font-size:12px;color:var(--muted)">${tagTxt}</span>
+      <button class="pd-close" onclick="this.closest('#permDetail').classList.remove('show')" title="Fechar">×</button>
+    </div>
+    <b>${perm.label}.</b> ${perm.desc}`;
+  el.classList.add('show');
+}
+
+function reviewbar(sectionId, txt){
+  const on = !!state.revisado[sectionId];
+  return `<div class="reviewbar">
+    <span class="txt">${txt}</span>
+    <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="setRevisado('${sectionId}',this.checked)"><span class="sl"></span></label>
+    <b style="font-size:12px;color:${on?'var(--accent2)':'var(--muted)'}">${on?'REVISADO':'MARCAR COMO REVISADO'}</b>
+  </div>`;
+}
+function renderAprovacao(){
+  const d = definedFuncs();
+  if(d.length === 0) return emptyFuncsWarning('aprovacao');
+  const rows = d.map(f => {
+    const a = state.aprov[f.id] || {restricoes:'', decisao:''};
+    return `<tr>
+      <td class="fid">${f.id}</td>
+      <td class="fname" style="min-width:140px">${esc(f.cargo)}<span class="sub">${esc(f.perfil)}</span></td>
+      <td style="width:44%"><textarea placeholder="Restrições, justificativa ou ajustes..."
+        oninput="setAprov('${f.id}','restricoes',this.value)">${esc(a.restricoes)}</textarea></td>
+      <td style="white-space:nowrap">
+        <div class="radio-pill">
+          <button class="${a.decisao==='aprovar'?'sel-aprovar':''}" onclick="setAprov('${f.id}','decisao','aprovar')">Aprovar</button>
+          <button class="${a.decisao==='revisar'?'sel-revisar':''}" onclick="setAprov('${f.id}','decisao','revisar')">Revisar</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  return `
+  <div class="step-head">
+    <div class="crumb">Etapa ${SECTIONS.length - 1} de ${SECTIONS.length} · Fechamento</div>
+    <h1>Escopo e aprovação</h1>
+    <p>Preenchimento para validação; este formulário <b>não altera permissões no portal</b> nem substitui os controles de segurança.</p>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>ID</th><th>Cargo / Função</th><th>Restrições / justificativa / ajustes</th><th>Decisão</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <div class="note">Escolha apenas uma decisão por função. Itens <span class="tag V">V</span> dependem de validação técnica antes da aplicação. Não conceda exceções às regras exclusivas.</div>
+  <div class="card">
+    <div class="grid2" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="field"><label>Responsável do departamento</label>
+        <input type="text" value="${esc(state.respDepto)}" oninput="state.respDepto=this.value; save(); updateProgress()"></div>
+      <div class="field"><label>Validação técnica / sistema</label>
+        <input type="text" value="${esc(state.validTecnica)}" oninput="state.validTecnica=this.value; save(); updateProgress()"></div>
+      <div class="field"><label>Data / versão da revisão</label>
+        <input type="text" value="${esc(state.dataRevisao)}" placeholder="Ex.: 21/09/2026 · v1.0" oninput="state.dataRevisao=this.value; save(); updateProgress()"></div>
+    </div>
+  </div>
+  <div class="note info"><b>Regras fixas:</b> metas e relatórios de outros gestores somente CEO · Histórico WhatsApp somente Diretoria · quadros compartilhados somente no escopo concedido. Campo de aprovação não é assinatura digital.<br>
+  <span style="opacity:.75">Base: Biolecce_Documentacao_Completa_Todos_os_Modulos.pdf, v2.0, 18/09/2026; seções 1.2, 2.3, 3.14, 4.6, 5.6, 6.7, 7.7, 8.8, 9.8 e 10.9.</span></div>
+  ${reviewbar('aprovacao', 'Conferi as decisões de todas as funções e os campos de responsáveis.')}
+  ${stepNavButtons('aprovacao')}`;
+}
+function grantedList(fid){
+  const mods = ENTRY_MODULES.filter(m => state.entrada[fid] && state.entrada[fid][m.code]);
+  const perms = [];
+  MODULE_PAGES.forEach(page => page.perms.forEach(p => {
+    if(state.perms[p.code] && state.perms[p.code][fid]) perms.push(p);
+  }));
+  return {mods, perms};
+}
+
+function renderResumo(){
+  const d = definedFuncs();
+  const total = Math.round(overallScore()*100);
+  let body;
+  if(d.length === 0){
+    body = `<div class="note">Nenhuma função definida ainda. Comece pela primeira etapa.</div>
+      <button class="btn primary" onclick="goStep('funcoes')">Ir para Departamento e funções →</button>`;
+  }else{
+    body = d.map(f => {
+      const {mods, perms} = grantedList(f.id);
+      const a = state.aprov[f.id] || {};
+      const dec = a.decisao === 'aprovar' ? '<span class="chip" style="border-color:var(--accent);color:var(--accent2)">✓ Aprovado</span>'
+        : a.decisao === 'revisar' ? '<span class="chip" style="border-color:var(--warn);color:var(--warn)">↻ Revisar</span>'
+        : '<span class="chip">Sem decisão</span>';
+      return `<div class="card">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+          <b class="fid" style="font-size:13px">${f.id}</b>
+          <b style="font-size:16px">${esc(f.cargo)}</b>
+          <span style="color:var(--muted);font-size:13px">${esc(f.perfil)}</span>
+          <span style="margin-left:auto">${dec}</span>
+        </div>
+        ${f.escopo ? `<p style="font-size:13px;color:var(--muted);margin-bottom:8px">Escopo: ${esc(f.escopo)}</p>` : ''}
+        <div style="margin-bottom:6px">${mods.length ? mods.map(m=>`<span class="chip mod">${m.code} ${m.label}</span>`).join('') : '<span class="empty">Sem módulos de entrada</span>'}</div>
+        <div>${perms.length ? perms.map(p=>`<span class="chip" title="${esc(p.desc)}">${p.code} ${p.label}</span>`).join('') : '<span class="empty">Sem permissões detalhadas marcadas</span>'}</div>
+        ${a.restricoes ? `<p style="font-size:13px;color:var(--warn);margin-top:8px">Restrições: ${esc(a.restricoes)}</p>` : ''}
+      </div>`;
+    }).join('');
+  }
+  return `
+  <div class="step-head">
+    <div class="crumb">Etapa ${SECTIONS.length} de ${SECTIONS.length} · Fechamento</div>
+    <h1>Resumo e exportação</h1>
+    <p>Visão consolidada por função. Preenchimento geral: <b>${total}%</b>.</p>
+  </div>
+  <div class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+    <div style="flex:1;min-width:220px">
+      <b>Departamento:</b> ${esc(state.departamento) || '<span class="empty">não informado</span>'} &nbsp;·&nbsp;
+      <b>Empresa/Unidade:</b> ${esc(state.empresa) || '<span class="empty">não informada</span>'}<br>
+      <span style="font-size:12.5px;color:var(--muted)">Responsável: ${esc(state.respDepto) || '—'} · Validação técnica: ${esc(state.validTecnica) || '—'} · Data/versão: ${esc(state.dataRevisao) || '—'}</span>
+    </div>
+    <button class="btn primary" onclick="exportJSON()">⬇ Exportar .json</button>
+    <button class="btn" onclick="window.print()">🖨 Imprimir / PDF</button>
+  </div>
+  ${body}
+  <div class="note ok">O arquivo exportado pode ser reimportado depois (botão <b>Importar</b> no topo) para continuar o preenchimento em outro computador ou navegador.</div>
+  ${stepNavButtons('resumo')}`;
+}
+/* ============================================================
+   MUTAÇÕES
+   ============================================================ */
+function setFunc(fid, field, value){
+  const f = state.funcoes.find(x => x.id === fid);
+  if(f){ f[field] = value; save(); updateProgress(); }
+}
+function toggleEntrada(fid, code, on){
+  if(!state.entrada[fid]) state.entrada[fid] = {};
+  state.entrada[fid][code] = on;
+  if(!on && Object.values(state.entrada[fid]).every(v => !v)) delete state.entrada[fid];
+  save(); updateProgress();
+}
+function togglePerm(code, fid, on){
+  if(!state.perms[code]) state.perms[code] = {};
+  state.perms[code][fid] = on;
+  if(!on && Object.values(state.perms[code]).every(v => !v)) delete state.perms[code];
+  save(); updateProgress();
+}
+function setRevisado(sectionId, on){
+  state.revisado[sectionId] = on;
+  save(); rerenderCurrent(); updateProgress();
+  if(on) toast('Etapa marcada como revisada ✓');
+}
+function setAprov(fid, field, value){
+  if(!state.aprov[fid]) state.aprov[fid] = {restricoes:'', decisao:''};
+  state.aprov[fid][field] = value;
+  save();
+  if(field === 'decisao') rerenderCurrent();
+  updateProgress();
+}
+
+/* ============================================================
+   EXPORTAR / IMPORTAR / LIMPAR
+   ============================================================ */
+function exportJSON(){
+  const payload = Object.assign({_meta:{
+    documento:'Biolecce — Checklist de acessos por departamento',
+    versaoModelo:'1.0', exportadoEm:new Date().toISOString(),
+    preenchimentoPct: Math.round(overallScore()*100),
+  }}, state);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  const dep = (state.departamento || 'departamento').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
+  a.href = URL.createObjectURL(blob);
+  a.download = `biolecce-checklist-${dep}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Arquivo .json exportado ✓');
+}
+function openImport(){ document.getElementById('modalOverlay').classList.add('show'); }
+function closeImport(){ document.getElementById('modalOverlay').classList.remove('show'); }
+function doImport(){
+  try{
+    const parsed = JSON.parse(document.getElementById('importText').value);
+    delete parsed._meta;
+    state = Object.assign(blankState(), parsed);
+    save(); closeImport(); rerenderCurrent(); updateProgress();
+    toast('Preenchimento importado ✓');
+  }catch(e){ toast('JSON inválido — confira o conteúdo colado.'); }
+}
+function resetAll(){
+  if(!confirm('Apagar todo o preenchimento salvo neste navegador?')) return;
+  state = blankState();
+  localStorage.removeItem(LS_KEY);
+  rerenderCurrent(); updateProgress();
+  toast('Preenchimento apagado.');
+}
+
+/* ============================================================
+   INICIALIZAÇÃO
+   ============================================================ */
+function stepHTML(id){
+  if(id === 'funcoes') return renderFuncoes();
+  if(id === 'entrada') return renderEntrada();
+  if(id === 'aprovacao') return renderAprovacao();
+  if(id === 'resumo') return renderResumo();
+  const page = MODULE_PAGES.find(p => p.id === id);
+  return page ? renderModulePage(page) : '<p>Etapa não encontrada.</p>';
+}
+function rerenderCurrent(){
+  const el = document.getElementById('step-' + currentStep);
+  if(el) el.innerHTML = stepHTML(currentStep);
+}
+function init(){
+  const content = document.getElementById('content');
+  content.innerHTML = SECTIONS.map(s => `<section class="step" id="step-${s.id}"></section>`).join('');
+  const hash = location.hash.replace('#','');
+  const start = SECTIONS.some(s => s.id === hash) ? hash : SECTIONS[0].id;
+  goStep(start);
+  updateProgress();
+}
+init();
+</script>
+</body>
+</html>
