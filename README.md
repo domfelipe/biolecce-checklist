@@ -22,7 +22,7 @@ Opção 1 — este repositório (pasta servida):
 
 1. Faça commit desta pasta e dê push para `main`
 2. Em **Settings → Pages**, selecione `Deploy from a branch`, branch `main`, pasta `/biolecce-checklist` *(se a opção de subpasta não aparecer, use a opção 2)*
-3. URL: `https://domfelipe.github.io/domco-devsquad/biolecce-checklist/`
+3. URL: `https://domfelipe.github.io/biolecce-checklist/`
 
 Opção 2 — repositório dedicado (recomendado para a Biolecce):
 
